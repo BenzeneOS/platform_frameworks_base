@@ -73,6 +73,11 @@ interface MobileIconViewModelCommon {
     val activityInVisible: Flow<Boolean>
     val activityOutVisible: Flow<Boolean>
     val activityContainerVisible: Flow<Boolean>
+    /**
+     * Custom network type text set by the user. When non-empty, this text should be displayed
+     * instead of the network type icon (LTE, 5G, etc.). Empty string means use default behavior.
+     */
+    val customNetworkTypeText: StateFlow<String>
 }
 
 /**
@@ -95,6 +100,7 @@ class MobileIconViewModel(
     constants: ConnectivityConstants,
     mobileContextProvider: MobileContextProvider,
     applicationContext: Context,
+    override val customNetworkTypeText: StateFlow<String>,
     scope: CoroutineScope,
 ) : MobileIconViewModelCommon {
 
@@ -110,6 +116,7 @@ class MobileIconViewModel(
             airplaneModeInteractor,
             contextProvider,
             constants,
+            customNetworkTypeText,
             scope,
         )
     }
@@ -120,6 +127,7 @@ class MobileIconViewModel(
             airplaneModeInteractor,
             contextProvider,
             iconInteractor,
+            customNetworkTypeText,
             scope,
         )
     }
@@ -188,6 +196,7 @@ private class CarrierBasedSatelliteViewModelImpl(
     airplaneModeInteractor: AirplaneModeInteractor,
     contextProvider: Lazy<Context>,
     interactor: MobileIconInteractor,
+    override val customNetworkTypeText: StateFlow<String>,
     scope: CoroutineScope,
 ) : MobileIconViewModelCommon {
     override val isVisible: StateFlow<Boolean> =
@@ -284,6 +293,7 @@ private class CellularIconViewModel(
     airplaneModeInteractor: AirplaneModeInteractor,
     contextProvider: Lazy<Context>,
     constants: ConnectivityConstants,
+    override val customNetworkTypeText: StateFlow<String>,
     scope: CoroutineScope,
 ) : MobileIconViewModelCommon {
     override val isVisible: StateFlow<Boolean> =
