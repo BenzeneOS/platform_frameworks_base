@@ -112,6 +112,8 @@ import android.view.textclassifier.TextClassifierEvent;
 import android.view.textclassifier.TextLinks;
 import android.widget.Toast;
 
+import android.ext.settings.ExtSettings;
+
 import com.android.internal.R;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
@@ -728,8 +730,11 @@ public class ClipboardService extends SystemService {
                 @Nullable ClipData clip) {
             final long oldIdentity = Binder.clearCallingIdentity();
             try {
-                if (DeviceConfig.getBoolean(DeviceConfig.NAMESPACE_CLIPBOARD,
-                        PROPERTY_AUTO_CLEAR_ENABLED, true)) {
+                if (ExtSettings.CLIPBOARD_AUTO_CLEAR_ENABLED.get(getContext())) {
+                    long timeout = ExtSettings.CLIPBOARD_AUTO_CLEAR_TIMEOUT.get(getContext());
+                    if (timeout <= 0) {
+                        return; // Disabled via timeout setting
+                    }
                     Pair<Integer, Integer> userIdDeviceId = new Pair<>(intendingUserId,
                             intendingDeviceId);
                     mClipboardClearHandler.removeEqualMessages(ClipboardClearHandler.MSG_CLEAR,
@@ -741,7 +746,6 @@ public class ClipboardService extends SystemService {
                                     intendingUserId,
                                     uid,
                                     userIdDeviceId);
-                    long timeout = getTimeoutForAutoClear();
                     if (android.companion.Flags.universalClipboard()) {
                         if (clip != null
                                 && clip.getDescription() != null
@@ -754,12 +758,6 @@ public class ClipboardService extends SystemService {
             } finally {
                 Binder.restoreCallingIdentity(oldIdentity);
             }
-        }
-
-        private long getTimeoutForAutoClear() {
-            return DeviceConfig.getLong(DeviceConfig.NAMESPACE_CLIPBOARD,
-                    PROPERTY_AUTO_CLEAR_TIMEOUT,
-                    DEFAULT_CLIPBOARD_TIMEOUT_MILLIS);
         }
 
         @Override
