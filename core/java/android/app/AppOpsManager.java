@@ -2044,13 +2044,19 @@ public class AppOpsManager {
     public static final int OP_START_ACTIVITIES_ON_LOGIN_SCREEN =
             AppOpEnums.APP_OP_START_ACTIVITIES_ON_LOGIN_SCREEN;
 
+    /** @hide Bypass FLAG_SECURE for this app. */
+    public static final int OP_BYPASS_FLAG_SECURE = 183;
+
+    /** @hide Hide screen capture status from this app. */
+    public static final int OP_HIDE_SCREEN_CAPTURE_STATUS = 184;
+
     /**
      * Total number of defined app ops.
      */
     @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     // CHECKSTYLE:OFF Unsupported app usage
-    public static final int _NUM_OP = 183;
+    public static final int _NUM_OP = 185;
     // CHECKSTYLE:ON Unsupported app usage
 
     /**
@@ -2237,6 +2243,8 @@ public class AppOpsManager {
             OPSTR_MANAGE_CONTACTS,
             OPSTR_MANAGE_ASSISTANT_AUDIO,
             OPSTR_START_ACTIVITIES_ON_LOGIN_SCREEN,
+            OPSTR_BYPASS_FLAG_SECURE,
+            OPSTR_HIDE_SCREEN_CAPTURE_STATUS,
     })
     public @interface AppOpString {}
 
@@ -3206,6 +3214,12 @@ public class AppOpsManager {
     public static final String OPSTR_START_ACTIVITIES_ON_LOGIN_SCREEN =
             "android:start_activities_on_login_screen";
 
+    /** @hide Bypass FLAG_SECURE for this app. */
+    public static final String OPSTR_BYPASS_FLAG_SECURE = "android:bypass_flag_secure";
+
+    /** @hide Hide screen capture status from this app. */
+    public static final String OPSTR_HIDE_SCREEN_CAPTURE_STATUS = "android:hide_screen_capture_status";
+
     /** {@link #sAppOpsToNote} not initialized yet for this op */
     private static final byte SHOULD_COLLECT_NOTE_OP_NOT_INITIALIZED = 0;
     /** Should not collect noting of this app-op in {@link #sAppOpsToNote} */
@@ -3993,6 +4007,14 @@ public class AppOpsManager {
                 .setPermission(android.multiuser.Flags.loginScreenAllowlistActivitiesPermission()
                         ? android.Manifest.permission.START_ACTIVITIES_ON_LOGIN_SCREEN : null)
                 .build(),
+        // Bypass FLAG_SECURE for this app
+        new AppOpInfo.Builder(OP_BYPASS_FLAG_SECURE, OPSTR_BYPASS_FLAG_SECURE,
+                "BYPASS_FLAG_SECURE", AppOpInfo.PCC_MODE_INHERIT)
+                .setDefaultMode(AppOpsManager.MODE_DEFAULT).build(),
+        // Hide screen capture status from this app
+        new AppOpInfo.Builder(OP_HIDE_SCREEN_CAPTURE_STATUS, OPSTR_HIDE_SCREEN_CAPTURE_STATUS,
+                "HIDE_SCREEN_CAPTURE_STATUS", AppOpInfo.PCC_MODE_INHERIT)
+                .setDefaultMode(AppOpsManager.MODE_DEFAULT).build()
     };
 
     // The number of longs needed to form a full bitmask of app ops
