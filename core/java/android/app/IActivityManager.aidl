@@ -1090,4 +1090,9 @@ interface IActivityManager {
     @EnforcePermission("MANAGE_ACTIVITY_TASKS")
     void setPrewarmedApps(in @nullable List<String> added, in @nullable List<String> removed,
             int userId, boolean triggerOomAdjUpdate);
+
+    // Three-finger gesture screenshot support
+    boolean isThreeFingersSwipeActive();
+    void setThreeFingersSwipeActive(boolean active);
+    void setThreeGestureStateActive(boolean active);
 }
