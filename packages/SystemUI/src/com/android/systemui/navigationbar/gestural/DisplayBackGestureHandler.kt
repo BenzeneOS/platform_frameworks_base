@@ -19,9 +19,11 @@ package com.android.systemui.navigationbar.gestural
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.res.Configuration
+import android.database.ContentObserver
 import android.graphics.PixelFormat
 import android.graphics.Point
 import android.graphics.Region
+import android.os.Handler
 import android.os.Trace
 import android.util.Log
 import android.view.ISystemGestureExclusionListener
@@ -90,6 +92,20 @@ constructor(
         }
     private val edgeBackPlugin = createEdgeBackPlugin(backCallback)
     private val excludeRegion = Region()
+    private var isLongSwipeEnabled = android.provider.Settings.System.getInt(
+        context.contentResolver,
+        android.provider.Settings.System.EDGE_LONG_SWIPE_ACTION,
+        0) != 0
+
+    private val longSwipeObserver = object : ContentObserver(Handler(uiThreadContext.looper)) {
+        override fun onChange(selfChange: Boolean) {
+            isLongSwipeEnabled = android.provider.Settings.System.getInt(
+                context.contentResolver,
+                android.provider.Settings.System.EDGE_LONG_SWIPE_ACTION,
+                0) != 0
+            edgeBackPlugin.setLongSwipeEnabled(isLongSwipeEnabled)
+        }
+    }
 
     private val inputMonitorCompat = InputMonitorCompat("edge-swipe", displayId, context)
     private val inputEventReceiver: InputChannelCompat.InputEventReceiver =
@@ -107,6 +123,7 @@ constructor(
                 displaySize.set(bounds.width(), bounds.height())
                 edgeBackPlugin.setDisplaySize(displaySize)
                 edgeBackPlugin.onConfigurationChanged(newConfig)
+                edgeBackPlugin.setLongSwipeEnabled(isLongSwipeEnabled)
             }
 
             @Deprecated("See ComponentCallbacks") override fun onLowMemory() {}
@@ -127,6 +144,10 @@ constructor(
     init {
         context.registerComponentCallbacks(componentCallbacks)
         registerSystemGestureExclusionListener()
+        context.contentResolver.registerContentObserver(
+            android.provider.Settings.System.getUriFor(
+                android.provider.Settings.System.EDGE_LONG_SWIPE_ACTION),
+            false, longSwipeObserver)
     }
 
     override fun onMotionEvent(ev: MotionEvent) = edgeBackPlugin.onMotionEvent(ev)
@@ -161,6 +182,7 @@ constructor(
         edgeBackPlugin.onDestroy()
         context.unregisterComponentCallbacks(componentCallbacks)
         unregisterSystemGestureExclusionListener()
+        context.contentResolver.unregisterContentObserver(longSwipeObserver)
     }
 
     private fun createEdgeBackPlugin(
@@ -175,6 +197,7 @@ constructor(
             backPanelController.setBackCallback(backCallback)
             backPanelController.setLayoutParams(createLayoutParams())
             backPanelController.setDisplaySize(displaySize)
+            backPanelController.setLongSwipeEnabled(isLongSwipeEnabled)
         } finally {
             Trace.endSection()
         }
