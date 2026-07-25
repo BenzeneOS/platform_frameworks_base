@@ -139,6 +139,8 @@ import com.android.internal.gmscompat.IGmsCompatLib;
 import com.android.internal.gmscompat.sysservice.GmcPackageManager;
 import com.android.internal.gmscompat.GmsHooks;
 import com.android.internal.gmscompat.sysservice.GmcUserManager;
+import com.android.internal.pushcompat.PushCompatHooks;
+import com.android.internal.pushcompat.PushCompatPackageManager;
 import com.android.internal.util.Preconditions;
 
 import dalvik.system.BlockGuard;
@@ -516,9 +518,13 @@ class ContextImpl extends Context {
         // is needed on mPackageManager.
         final IPackageManager pm = ActivityThread.getPackageManager();
         if (pm != null) {
-            mPackageManager = GmsCompat.isEnabled() ?
-                    new GmcPackageManager(this, pm) :
-                    new ApplicationPackageManager(this, pm);
+            if (GmsCompat.isEnabled()) {
+                mPackageManager = new GmcPackageManager(this, pm);
+            } else if (PushCompatHooks.shouldSpoofGmsAvailability()) {
+                mPackageManager = new PushCompatPackageManager(this, pm);
+            } else {
+                mPackageManager = new ApplicationPackageManager(this, pm);
+            }
         }
         return mPackageManager;
     }

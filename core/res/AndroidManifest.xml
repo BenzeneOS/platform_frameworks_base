@@ -886,6 +886,10 @@
     <protected-broadcast android:name="android.app.action.BRIDGED_NOTIFICATION_PREFERENCES" />
     <protected-broadcast android:name="android.os.action.USER_ADMIN_STATUS_CHANGED" />
     <protected-broadcast android:name="android.display.action.SCREEN_BRIGHTNESS_USER_CHANGE_ACTION" />
+    <protected-broadcast android:name="org.unifiedpush.android.connector.NEW_ENDPOINT" />
+    <protected-broadcast android:name="org.unifiedpush.android.connector.REGISTRATION_FAILED" />
+    <protected-broadcast android:name="org.unifiedpush.android.connector.UNREGISTERED" />
+    <protected-broadcast android:name="org.unifiedpush.android.connector.MESSAGE" />
 
     <!-- ====================================================================== -->
     <!--                          RUNTIME PERMISSIONS                           -->
