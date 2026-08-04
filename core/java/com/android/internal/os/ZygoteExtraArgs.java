@@ -5,6 +5,7 @@ import android.annotation.Nullable;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.GosPackageState;
+import android.ext.settings.app.AswBenzenedRoot;
 import android.ext.settings.app.AswUseExecSpawning;
 import android.ext.settings.app.AswUseExtendedVaSpace;
 import android.ext.settings.app.AswUseHardenedMalloc;
@@ -46,6 +47,7 @@ public class ZygoteExtraArgs implements Parcelable {
         // set for exec-spawned replacements of app zygote and WebView zygote children, which don't
         // inherit NO_NEW_PRIVS from a child zygote
         int SET_NO_NEW_PRIVS = 1 << 6;
+        int BENZENED_ROOT_GRANTED = 1 << 7;
 
         @IntDef(flag = true, value = {
                 DISABLE_HARDENED_MALLOC,
@@ -54,6 +56,7 @@ public class ZygoteExtraArgs implements Parcelable {
                 PREFER_COMPAT_ZYGOTE,
                 MANUALLY_RUN_ZYGOTE_PRELOAD,
                 SET_NO_NEW_PRIVS,
+                BENZENED_ROOT_GRANTED,
         })
         @Retention(RetentionPolicy.SOURCE)
         @interface Enum {}
@@ -95,6 +98,8 @@ public class ZygoteExtraArgs implements Parcelable {
             res.setFlag(Flag.ENABLE_COMPAT_VA_39_BIT, !AswUseExtendedVaSpace.I.get(ctx, userId, appInfo, ps));
         }
         res.setFlag(Flag.FORCIBLY_ENABLE_MEMORY_TAGGING, shouldForciblyEnableMemoryTagging);
+        res.setFlag(Flag.BENZENED_ROOT_GRANTED, !isIsolatedProcess
+                && AswBenzenedRoot.isEnabledFor(ctx, userId, appInfo, ps));
         return res;
     }
 

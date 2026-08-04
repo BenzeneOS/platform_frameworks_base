@@ -42,6 +42,10 @@ public interface GosPackageStateFlag {
     /** @hide */ int ALLOW_CLIPBOARD_READ = 32;
     /** @hide */ int SUPPRESS_CLIPBOARD_ACCESS_DENIAL_NOTIF = 33;
     /** @hide */ int PUSH_COMPAT_RELAY = 34;
+    /** @hide */ int BENZENED_ROOT_NON_DEFAULT = 35;
+    /** @hide */ int BENZENED_ROOT = 36;
+    /** @hide */ int BENZENED_ROOT_UNRESTRICTED_NON_DEFAULT = 37;
+    /** @hide */ int BENZENED_ROOT_UNRESTRICTED = 38;
 
     /** @hide */
     @IntDef(value = {
@@ -76,6 +80,10 @@ public interface GosPackageStateFlag {
             ALLOW_CLIPBOARD_READ,
             SUPPRESS_CLIPBOARD_ACCESS_DENIAL_NOTIF,
             PUSH_COMPAT_RELAY,
+            BENZENED_ROOT_NON_DEFAULT,
+            BENZENED_ROOT,
+            BENZENED_ROOT_UNRESTRICTED_NON_DEFAULT,
+            BENZENED_ROOT_UNRESTRICTED,
     })
     @Retention(RetentionPolicy.SOURCE)
     @interface Enum {}
