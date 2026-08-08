@@ -21,6 +21,7 @@ import com.android.systemui.kosmos.Kosmos.Fixture
 import com.android.systemui.qs.panels.domain.interactor.qsShadeComponentsInteractor
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.editModeLayoutTab
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.editModeTabs
+import com.android.systemui.qs.panels.domain.interactor.qsTileShapeInteractor
 import com.android.systemui.qs.panels.ui.dialog.qsResetDialogDelegateFactoryKosmos
 
 val Kosmos.infiniteGridViewModelFactory by Kosmos.Fixture {
@@ -37,6 +38,7 @@ val Kosmos.infiniteGridViewModelFactory by Kosmos.Fixture {
                 editModeLayoutTabComposer = editModeLayoutTab,
                 editModeTabsComposer = editModeTabs,
                 qsShadeComponentsInteractor = qsShadeComponentsInteractor,
+                qsTileShapeInteractor = qsTileShapeInteractor,
             )
         }
     }

@@ -20,6 +20,8 @@ import com.android.systemui.lifecycle.ExclusiveActivatable
 import com.android.systemui.lifecycle.Hydrator
 import com.android.systemui.media.controls.ui.controller.MediaHierarchyManager.Companion.LOCATION_QS
 import com.android.systemui.qs.panels.domain.interactor.QsShadeComponentsInteractor
+import com.android.systemui.qs.panels.domain.interactor.QSTileShapeInteractor
+import com.android.systemui.qs.panels.shared.model.QSTileShape
 import com.android.systemui.qs.panels.shared.model.SizedTileImpl
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.EditModeLayoutTab
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.EditModeTabs
@@ -46,6 +48,7 @@ constructor(
     val editModeLayoutTabComposer: EditModeLayoutTab,
     val editModeTabsComposer: EditModeTabs,
     qsShadeComponentsInteractor: QsShadeComponentsInteractor,
+    qsTileShapeInteractor: QSTileShapeInteractor,
 ) : ExclusiveActivatable(), PaginatableViewModel {
     private val hydrator = Hydrator("InfiniteGridViewModel.hydrator")
 
@@ -53,6 +56,12 @@ constructor(
         hydrator.hydratedStateOf(
             initialValue = false,
             source = qsShadeComponentsInteractor.isLayoutModeEnabled,
+        )
+
+    val tileShape by
+        hydrator.hydratedStateOf(
+            initialValue = QSTileShape.BOTH,
+            source = qsTileShapeInteractor.tileShape,
         )
 
     val iconTilesViewModel = dynamicIconTilesViewModelFactory.create()
