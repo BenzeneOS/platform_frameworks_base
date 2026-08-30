@@ -86,6 +86,8 @@
 #include <string>
 #include <string_view>
 #include <unordered_set>
+#include <utility>
+#include <vector>
 
 #include "core_jni_helpers.h"
 #include "fd_utils.h"
@@ -1796,12 +1798,14 @@ std::pair<const char*, const char*> build_version_constants[] = {
         std::pair("RELEASE_OR_PREVIEW_DISPLAY", "ro.build.version.release_or_preview_display"),
         std::pair("BASE_OS", "ro.build.version.base_os"),
         std::pair("SECURITY_PATCH", "ro.build.version.security_patch"),
+        std::pair("SDK", "ro.build.version.sdk"),
         std::pair("PREVIEW_SDK_FINGERPRINT", "ro.build.version.preview_sdk_fingerprint"),
         std::pair("CODENAME", "ro.build.version.codename"),
 };
 
 static void ReloadBuildJavaConstant(JNIEnv* env, jclass build_class, const char* field_name,
-                                    const char* field_signature, const char* sysprop_name) {
+                                    const char* field_signature, const char* sysprop_name,
+                                    jlong long_multiplier = 1) {
   const prop_info* prop_info = __system_property_find(sysprop_name);
   if (prop_info == nullptr) {
     return;
@@ -1835,14 +1839,14 @@ static void ReloadBuildJavaConstant(JNIEnv* env, jclass build_class, const char*
     }
     env->SetStaticObjectField(build_class, fieldId, string_arr);
   } else if (strcmp(field_signature, "J") == 0) {
-    env->SetStaticLongField(build_class, fieldId, jlong(strtoll(new_value.c_str(), nullptr, 0)));
+    env->SetStaticLongField(build_class, fieldId,
+                            jlong(strtoll(new_value.c_str(), nullptr, 0)) * long_multiplier);
   } else if (strcmp(field_signature, "Z") == 0) {
       env->SetStaticBooleanField(build_class, fieldId,
                                  jboolean(strtol(new_value.c_str(), nullptr, 0) == 1));
   }
 }
 
-[[maybe_unused]]
 static void ReloadBuildJavaConstants(JNIEnv* env) {
   jclass build_cls = env->FindClass("android/os/Build");
   size_t arr_size = sizeof(build_constants) / sizeof(build_constants[0]);
@@ -1870,7 +1874,8 @@ static void ReloadBuildJavaConstants(JNIEnv* env) {
                           "ro.build.version.all_codenames");
 
   // Reload the public int/long constants
-  ReloadBuildJavaConstant(env, build_cls, "TIME", "J", "ro.build.date.utc");
+  ReloadBuildJavaConstant(env, build_cls, "TIME", "J", "ro.build.date.utc", 1000);
+  ReloadBuildJavaConstant(env, build_version_cls, "SDK_INT", "I", "ro.build.version.sdk");
   ReloadBuildJavaConstant(env, build_version_cls, "PREVIEW_SDK_INT", "I",
                           "ro.build.version.preview_sdk");
 
@@ -1888,10 +1893,7 @@ static void ReloadBuildJavaConstants(JNIEnv* env) {
 static void BindMountSyspropOverride(fail_fn_t fail_fn, JNIEnv* env) {
     // Reload the system properties file, to ensure new values are read into memory
     __system_properties_zygote_reload();
-
-    // ReloadBuildJavaConstants() is not needed currently, only ro.boot.verifiedbootstate is overridden,
-    // which doesn't affect android.os.Build constants
-    // TODO: when ReloadBuildJavaConstants is needed, make it skip reloading of unaffected constants
+    ReloadBuildJavaConstants(env);
 }
 
 static void BindMountStorageToLowerFs(const userid_t user_id, const uid_t uid,
