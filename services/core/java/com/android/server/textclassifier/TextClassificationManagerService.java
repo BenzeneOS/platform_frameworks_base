@@ -293,10 +293,10 @@ public final class TextClassificationManagerService extends ITextClassifierServi
                 "onClassifyText",
                 callback);
         if (sessionId != null && PersonalContextBridge.isPersonalContextEnabled()) {
-            mPersonalContextBridge.trigger(
+            Binder.withCleanCallingIdentity(() -> mPersonalContextBridge.trigger(
                     request.getSystemTextClassifierMetadata().getUserId(),
                     sessionId.getValue(),
-                    request);
+                    request));
         }
     }
 
