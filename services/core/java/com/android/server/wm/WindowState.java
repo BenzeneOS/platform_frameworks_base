@@ -3361,7 +3361,12 @@ class WindowState extends WindowContainer<WindowState> implements WindowManagerP
             // There is a race between the check and the finish calls but this is fine
             // as this would mean we will get another change callback and will reconcile.
             int mode = mWmService.mAppOps.checkOpNoThrow(mAppOp, uid, packageName);
-            if (mode != MODE_ALLOWED && mode != MODE_DEFAULT) {
+            final boolean defaultModeAllowed = mode == MODE_DEFAULT
+                    && (mAppOp != AppOpsManager.OP_SYSTEM_ALERT_WINDOW
+                            || mWmService.mContext.checkPermission(
+                                    android.Manifest.permission.SYSTEM_ALERT_WINDOW,
+                                    getPid(), uid) == PackageManager.PERMISSION_GRANTED);
+            if (mode != MODE_ALLOWED && !defaultModeAllowed) {
                 mWmService.mAppOps.finishOp(mAppOp, uid, packageName, null /* featureId */);
                 setAppOpVisibilityLw(false);
             }
