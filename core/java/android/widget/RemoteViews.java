@@ -10148,8 +10148,6 @@ public class RemoteViews implements Parcelable, Filter {
         }
 
         private void writeToParcel(@NonNull Parcel dest, int flags, boolean attached) {
-            boolean prevAllowSquashing = dest.allowSquashing();
-
             dest.writeBoolean(mHasStableIds);
             dest.writeInt(mViewTypeCount);
             dest.writeBoolean(mHasLegacyNullItems);
@@ -10177,7 +10175,6 @@ public class RemoteViews implements Parcelable, Filter {
             }
 
             if (restoreRoot) mViews[0].mIsRoot = false;
-            dest.restoreAllowSquashing(prevAllowSquashing);
         }
 
         /** @hide */
