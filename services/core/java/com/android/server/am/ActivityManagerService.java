@@ -21221,6 +21221,8 @@ public class ActivityManagerService extends IActivityManager.Stub
             }
         }
 
+        // Only an explicit component pins the target; setPackage() does not, so it cannot be
+        // allowed to make the creator look like the target and skip the hardening below.
         String targetPackage = intent.getComponent() != null
                 ? intent.getComponent().getPackageName()
                 : null;
