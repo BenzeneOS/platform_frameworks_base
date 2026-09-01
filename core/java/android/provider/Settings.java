@@ -3862,6 +3862,10 @@ public final class Settings {
         public String getStringForUser(ContentResolver cr, String name,
                 final @CanBeCURRENT @UserIdInt int userId) {
             if (GmsCompat.isEnabled()) {
+                String droidGuardOverride = GmsCompat.maybeGetDroidGuardSettingOverride(name);
+                if (droidGuardOverride != null) {
+                    return droidGuardOverride;
+                }
                 String ns = maybeGetGmsCompatNamespace();
                 if (ns != null) {
                     if (!mAllFields.contains(name) && !name.startsWith("gmscompat")) {
