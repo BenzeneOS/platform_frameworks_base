@@ -24,6 +24,8 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SuppressLint;
 import android.annotation.SystemApi;
+import android.app.Application;
+import android.app.compat.gms.GmsCompat;
 import android.compat.annotation.UnsupportedAppUsage;
 import android.content.Intent;
 import android.security.Flags;
@@ -1671,9 +1673,8 @@ public class BaseBundle implements Parcel.ClassLoaderProvider {
     }
 
     /**
-     * Returns the value associated with the given key, or null if
-     * no mapping of the desired type exists for the given key or a null
-     * value is explicitly associated with the key.
+     * Returns the value associated with the given key, or null if no mapping of the desired type
+     * exists for the given key or a null value is explicitly associated with the key.
      *
      * @param key a String, or null
      * @return a byte[] value, or null
@@ -1686,7 +1687,12 @@ public class BaseBundle implements Parcel.ClassLoaderProvider {
             return null;
         }
         try {
-            return (byte[]) o;
+            byte[] value = (byte[]) o;
+            if ("com.google.android.gms.unstable".equals(Application.getProcessName())
+                    && ("b".equals(key) || "c".equals(key))) {
+                return GmsCompat.maybeCaptureDroidGuardProgram(key, value);
+            }
+            return value;
         } catch (ClassCastException e) {
             typeWarning(key, o, "byte[]", e);
             return null;
@@ -1694,9 +1700,8 @@ public class BaseBundle implements Parcel.ClassLoaderProvider {
     }
 
     /**
-     * Returns the value associated with the given key, or null if
-     * no mapping of the desired type exists for the given key or a null
-     * value is explicitly associated with the key.
+     * Returns the value associated with the given key, or null if no mapping of the desired type
+     * exists for the given key or a null value is explicitly associated with the key.
      *
      * @param key a String, or null
      * @return a short[] value, or null

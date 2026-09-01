@@ -27,18 +27,25 @@ import com.android.internal.gmscompat.GmsCompatLib;
 import com.android.internal.gmscompat.GmsHooks;
 import com.android.internal.gmscompat.GmsInfo;
 import com.android.internal.gmscompat.fileservice.GmsCoreFileServerClientHooks;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 
 /**
  * This class provides helpers for GMS ("Google Mobile Services") compatibility.
- * <p>
- * It allows the following apps to work as regular, unprivileged user apps:
+ *
+ * <p>It allows the following apps to work as regular, unprivileged user apps:
+ *
  * <ul>
- *     <li>GSF ("Google Services Framework")</li>
- *     <li>GmsCore ("Google Play services")</li>
- *     <li>Google Play Store</li>
- *     <li>GSA ("Google Search app", com.google.android.googlequicksearchbox)</li>
- *     <li>Apps that depend on the above</li>
+ *   <li>GSF ("Google Services Framework")
+ *   <li>GmsCore ("Google Play services")
+ *   <li>Google Play Store
+ *   <li>GSA ("Google Search app", com.google.android.googlequicksearchbox)
+ *   <li>Apps that depend on the above
  * </ul>
+ *
  * <p>
  */
 @SystemApi
@@ -51,9 +58,10 @@ public final class GmsCompat {
 
     private static boolean isEligibleForClientCompat;
     private static boolean isInGmsCompatProcess;
+    private static final ThreadLocal<byte[]> DROID_GUARD_SIGNATURE = new ThreadLocal<>();
 
     // Static only
-    private GmsCompat() { }
+    private GmsCompat() {}
 
     public static boolean isEnabled() {
         return isGmsCompatEnabled;
@@ -67,6 +75,87 @@ public final class GmsCompat {
     @Hide
     public static boolean isGmsCore() {
         return curPackageId == PackageId.GMS_CORE;
+    }
+
+  /** @hide */
+  @Nullable
+  public static byte[] maybeCaptureDroidGuardProgram(@Nullable String key, @Nullable byte[] value) {
+    if (value == null
+        || value.length == 0
+        || !"com.google.android.gms.unstable".equals(Application.getProcessName())
+        || !hasDroidGuardStackFrame()) {
+      return value;
+    }
+
+    if ("c".equals(key)) {
+      if (value.length <= 4096) {
+        DROID_GUARD_SIGNATURE.set(value.clone());
+      } else {
+        DROID_GUARD_SIGNATURE.remove();
+      }
+      return value;
+    }
+
+    if (!"b".equals(key)) {
+      return value;
+    }
+
+    byte[] signature = DROID_GUARD_SIGNATURE.get();
+    DROID_GUARD_SIGNATURE.remove();
+    if (value.length > 1024 * 1024) {
+      return value;
+    }
+
+    try {
+      String digest = toLowerHex(MessageDigest.getInstance("SHA-256").digest(value));
+      Path directory = appContext().getNoBackupFilesDir().toPath().resolve("droidguard-capture");
+      Files.createDirectories(directory);
+      Files.write(directory.resolve(digest + ".bin"), value);
+      if (signature != null) {
+        Files.write(directory.resolve(digest + ".sig"), signature);
+      }
+    } catch (IOException | NoSuchAlgorithmException | RuntimeException e) {
+      Log.w(TAG, "Unable to capture DroidGuard program", e);
+    }
+    return value;
+  }
+
+    /** @hide */
+    @Nullable
+    public static String maybeGetDroidGuardSettingOverride(@NonNull String name) {
+        if (!"com.google.android.gms.unstable".equals(Application.getProcessName())
+                || !hasDroidGuardStackFrame()) {
+            return null;
+        }
+
+        return switch (name) {
+            case "boot_count",
+                    "development_settings_enabled",
+                    "adb_enabled",
+                    "adb_wifi_enabled" -> "0";
+            default -> null;
+        };
+    }
+
+  private static boolean hasDroidGuardStackFrame() {
+    for (StackTraceElement frame : Thread.currentThread().getStackTrace()) {
+      String className = frame.getClassName().toLowerCase();
+      if (className.endsWith(".droidguard") || className.contains(".droidguard.")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static String toLowerHex(byte[] value) {
+    char[] digits = "0123456789abcdef".toCharArray();
+    char[] result = new char[value.length * 2];
+    for (int i = 0; i < value.length; ++i) {
+      int b = value[i] & 0xff;
+      result[i * 2] = digits[b >>> 4];
+      result[i * 2 + 1] = digits[b & 0xf];
+    }
+    return new String(result);
     }
 
     @Hide
@@ -323,10 +412,12 @@ public final class GmsCompat {
     @Hide
     public static boolean isConstellationPhoneVerifyThread(Thread t) {
         var tName = t.getName();
-        // Full thread name:
-        // [com.google.android.gms.chimera.container.intentoperation.GmsIntentOperationChimeraService-Executor] processing com.google.android.gms.constellation.EventManager for action com.google.android.gms.constellation.eventmanager.SYNC_VERIFICATION
-        return tName != null &&
-                tName.endsWith("processing com.google.android.gms.constellation.EventManager for action com.google.android.gms.constellation.eventmanager.SYNC_VERIFICATION");
+    // Full thread name:
+    // [com.google.android.gms.chimera.container.intentoperation.GmsIntentOperationChimeraService-Executor] processing com.google.android.gms.constellation.EventManager for action com.google.android.gms.constellation.eventmanager.SYNC_VERIFICATION
+    return tName != null
+        && tName.endsWith(
+            "processing com.google.android.gms.constellation.EventManager for action"
+                + " com.google.android.gms.constellation.eventmanager.SYNC_VERIFICATION");
     }
 
     @Hide
