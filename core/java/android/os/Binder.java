@@ -755,12 +755,20 @@ public class Binder implements IBinder {
         if (GmsCompat.isGmsCore()) {
             mIsGmsServiceBroker = GmsHooks.GMS_SERVICE_BROKER_INTERFACE_DESCRIPTOR.equals(descriptor);
             mIsGmsConstellationService = GmsHooks.GMS_CONSTELLATION_SERVICE_INTERFACE_DESCRIPTOR.equals(descriptor);
+            mIsDroidGuardHandle = GmsHooks.DROID_GUARD_HANDLE_INTERFACE_DESCRIPTOR.equals(descriptor);
+            mIsTapAndPayService =
+                    GmsHooks.TAP_AND_PAY_SERVICE_INTERFACE_DESCRIPTOR.equals(descriptor);
+            mIsTapAndPayCallbacks =
+                    GmsHooks.TAP_AND_PAY_CALLBACKS_INTERFACE_DESCRIPTOR.equals(descriptor);
         }
     }
 
     private boolean mIsIGmsCallbacks;
     private boolean mIsGmsServiceBroker;
     private boolean mIsGmsConstellationService;
+    private boolean mIsDroidGuardHandle;
+    private boolean mIsTapAndPayService;
+    private boolean mIsTapAndPayCallbacks;
 
     /**
      * Default implementation returns an empty interface name.
@@ -1408,6 +1416,15 @@ public class Binder implements IBinder {
             } else if (mIsGmsConstellationService) {
                 GmsHooks.onBeginGmsConstellationServiceCall(code, data);
             }
+            if (mIsDroidGuardHandle) {
+                GmsHooks.captureDroidGuardHandleData(code, data);
+            }
+            if (mIsTapAndPayService) {
+                GmsHooks.maybeScheduleTapAndPayDiagnostics(this);
+            }
+            if (mIsTapAndPayCallbacks) {
+                GmsHooks.captureTapAndPayCallbackData(code, data);
+            }
             // TODO(b/299356201) - this logic should not be in Java - it should be in native
             // code in libbinder so that it works for all binder users.
             final BinderCallHeavyHitterWatcher heavyHitterWatcher = sHeavyHitterWatcher;
@@ -1428,6 +1445,9 @@ public class Binder implements IBinder {
                 }
             } else {
                 res = onTransact(code, data, reply, flags);
+            }
+            if (mIsDroidGuardHandle) {
+                GmsHooks.captureDroidGuardHandleReply(code, reply);
             }
         } catch (RemoteException|RuntimeException e) {
             if (observer != null) {

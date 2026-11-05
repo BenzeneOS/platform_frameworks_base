@@ -29,6 +29,9 @@ import android.hardware.security.keymint.KeyPurpose;
 import android.hardware.security.keymint.SecurityLevel;
 import android.hardware.security.keymint.Tag;
 import android.os.Build;
+import android.os.IDeviceIdentifiersPolicyService;
+import android.os.RemoteException;
+import android.os.ServiceManager;
 import android.os.StrictMode;
 import android.security.Flags;
 import android.security.KeyPairGeneratorSpec;
@@ -862,9 +865,9 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
             ));
 
             int[] idTypes = mSpec.getAttestationIds();
-            boolean isSandboxedGmsCore = GmsCompat.isEnabled() && GmsCompat.isGmsCore();
+            boolean useSandboxedGmsAttestationIds = GmsCompat.isDroidGuardCall();
             if (mSpec.isDevicePropertiesAttestationIncluded()
-                    || (isSandboxedGmsCore && idTypes.length != 0)) {
+                    || (useSandboxedGmsAttestationIds && idTypes.length != 0)) {
                 final String platformReportedBrand =
                         isPropertyEmptyOrUnknown(Build.BRAND_FOR_ATTESTATION)
                         ? Build.BRAND : Build.BRAND_FOR_ATTESTATION;
@@ -902,7 +905,11 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                 ));
             }
 
-            if (idTypes.length == 0 || isSandboxedGmsCore) {
+            if (idTypes.length == 0) {
+                return;
+            }
+            if (useSandboxedGmsAttestationIds) {
+                addSandboxedGmsAttestationIds(params, idTypes);
                 return;
             }
             final Set<Integer> idTypesSet = new ArraySet<>(idTypes.length);
@@ -972,6 +979,76 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                 }
             }
         }
+    }
+
+    private static final int GMS_ATTEST_ID_SERIAL = 0;
+    private static final int GMS_ATTEST_ID_IMEI = 1;
+    private static final int GMS_ATTEST_ID_SECOND_IMEI = 2;
+    private static final int GMS_ATTEST_ID_MEID = 3;
+
+    private void addSandboxedGmsAttestationIds(@NonNull List<KeyParameter> params, int[] idTypes)
+            throws DeviceIdAttestationException {
+        IDeviceIdentifiersPolicyService service = IDeviceIdentifiersPolicyService.Stub.asInterface(
+                ServiceManager.getService(Context.DEVICE_IDENTIFIERS_SERVICE));
+        if (service == null) {
+            throw new DeviceIdAttestationException("Unable to access device identifier service");
+        }
+
+        final String[] ids;
+        try {
+            ids = service.getSandboxedGmsAttestationDeviceIds();
+        } catch (RemoteException e) {
+            throw new DeviceIdAttestationException("Unable to retrieve device identifiers");
+        }
+        if (ids == null) {
+            throw new DeviceIdAttestationException("Unable to retrieve device identifiers");
+        }
+
+        for (int idType : idTypes) {
+            switch (idType) {
+                case AttestationUtils.ID_TYPE_SERIAL:
+                    addRequiredAttestationId(params, KeymasterDefs.KM_TAG_ATTESTATION_ID_SERIAL,
+                            ids, GMS_ATTEST_ID_SERIAL, "serial");
+                    break;
+                case AttestationUtils.ID_TYPE_IMEI:
+                    addRequiredAttestationId(params, KeymasterDefs.KM_TAG_ATTESTATION_ID_IMEI,
+                            ids, GMS_ATTEST_ID_IMEI, "IMEI");
+                    addOptionalAttestationId(params,
+                            KeymasterDefs.KM_TAG_ATTESTATION_ID_SECOND_IMEI,
+                            ids, GMS_ATTEST_ID_SECOND_IMEI);
+                    break;
+                case AttestationUtils.ID_TYPE_MEID:
+                    addRequiredAttestationId(params, KeymasterDefs.KM_TAG_ATTESTATION_ID_MEID,
+                            ids, GMS_ATTEST_ID_MEID, "MEID");
+                    break;
+                case AttestationUtils.USE_INDIVIDUAL_ATTESTATION:
+                    params.add(KeyStore2ParameterUtils.makeBool(
+                            KeymasterDefs.KM_TAG_DEVICE_UNIQUE_ATTESTATION));
+                    break;
+                default:
+                    throw new IllegalArgumentException("Unknown device ID type " + idType);
+            }
+        }
+    }
+
+    private void addRequiredAttestationId(@NonNull List<KeyParameter> params, int tag,
+            String[] ids, int index, String name) throws DeviceIdAttestationException {
+        if (index >= ids.length || TextUtils.isEmpty(ids[index])) {
+            throw new DeviceIdAttestationException("Unable to retrieve " + name);
+        }
+        addAttestationId(params, tag, ids[index]);
+    }
+
+    private void addOptionalAttestationId(@NonNull List<KeyParameter> params, int tag,
+            String[] ids, int index) {
+        if (index < ids.length && !TextUtils.isEmpty(ids[index])) {
+            addAttestationId(params, tag, ids[index]);
+        }
+    }
+
+    private void addAttestationId(@NonNull List<KeyParameter> params, int tag, String value) {
+        params.add(KeyStore2ParameterUtils.makeBytes(tag,
+                value.getBytes(StandardCharsets.UTF_8)));
     }
 
     private Collection<KeyParameter> constructKeyGenerationArguments()

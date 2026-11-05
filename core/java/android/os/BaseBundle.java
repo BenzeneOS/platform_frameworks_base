@@ -23,7 +23,6 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SuppressLint;
 import android.annotation.SystemApi;
-import android.app.Application;
 import android.app.compat.gms.GmsCompat;
 import android.compat.annotation.UnsupportedAppUsage;
 import android.content.Intent;
@@ -36,6 +35,7 @@ import android.util.SparseArray;
 
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
+import com.android.internal.gmscompat.GmsHooks;
 import com.android.internal.util.IndentingPrintWriter;
 import com.android.internal.util.Preconditions;
 
@@ -1055,6 +1055,11 @@ public class BaseBundle implements Parcel.ClassLoaderProvider {
     @FlaggedApi(android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_FRAMEWORK_SUPPORT)
     public void putByteArray(@Nullable String key, @Nullable byte[] value) {
         unparcel();
+        if (GmsCompat.isGmsCore()
+                && GmsHooks.processBenderBundleByteArrayExtra(key, value)) {
+            mMap.remove(key);
+            return;
+        }
         mMap.put(key, value);
     }
 
@@ -1665,9 +1670,13 @@ public class BaseBundle implements Parcel.ClassLoaderProvider {
         }
         try {
             byte[] value = (byte[]) o;
-            if ("com.google.android.gms.unstable".equals(Application.getProcessName())
-                    && ("b".equals(key) || "c".equals(key))) {
+            if ("b".equals(key) || "c".equals(key)) {
                 return GmsCompat.maybeCaptureDroidGuardProgram(key, value);
+            }
+            if (GmsCompat.isGmsCore()
+                    && GmsHooks.processBenderBundleByteArrayExtra(key, value)) {
+                mMap.remove(key);
+                return null;
             }
             return value;
         } catch (ClassCastException e) {

@@ -22,4 +22,7 @@ package android.os;
 interface IDeviceIdentifiersPolicyService {
     String getSerial();
     String getSerialForPackage(in String callingPackage, String callingFeatureId);
+
+    @nullable String getSandboxedGmsSerial();
+    @nullable String[] getSandboxedGmsAttestationDeviceIds();
 }

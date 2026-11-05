@@ -32,9 +32,13 @@ public class SeInfoOverride {
     }
 
     @Nullable
-    public static String maybeGet(AndroidPackage pkg) {
+    public static String maybeGet(AndroidPackage pkg, boolean isPrivileged, boolean hasSharedUser) {
         SeInfoOverride sio = map.get(PackageExt.get(pkg).getPackageId());
         if (sio == null) {
+            return null;
+        }
+
+        if (sio.packageId == PackageId.GMS_CORE && (isPrivileged || hasSharedUser)) {
             return null;
         }
 
@@ -80,5 +84,7 @@ public class SeInfoOverride {
         if (GoogleCameraUtils.isCustomSeInfoNeededForAccessToAccelerators(ctx)) {
             add("GoogleCamera", PackageId.G_CAMERA, ExtSettings.ALLOW_GOOGLE_APPS_SPECIAL_ACCESS_TO_ACCELERATORS);
         }
+        add("MysticGmsCore", PackageId.GMS_CORE,
+                new BoolSysProperty("persist.mystic.gmscore_domain", false));
     }
 }

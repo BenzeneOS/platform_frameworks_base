@@ -19,6 +19,7 @@ package android.security.keystore2;
 import static android.security.keystore2.AndroidKeyStoreCipherSpiBase.DEFAULT_MGF1_DIGEST;
 
 import android.annotation.NonNull;
+import android.app.compat.gms.GmsCompat;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.security.keymint.EcCurve;
 import android.hardware.security.keymint.HardwareAuthenticatorType;
@@ -211,6 +212,11 @@ public class AndroidKeyStoreSpi extends KeyStoreSpi {
         }
 
         caList[0] = leaf;
+
+        if (alias.startsWith("unstable.") && GmsCompat.isDroidGuardCall()) {
+            Log.i(TAG, "mystic_diag engineGetCertificateChain chain_count=" + caList.length,
+                    new Throwable());
+        }
 
         return caList;
     }

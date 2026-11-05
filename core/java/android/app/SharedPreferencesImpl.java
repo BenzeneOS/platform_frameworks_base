@@ -25,6 +25,8 @@ import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.FileUtils;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.os.SystemProperties;
 import android.ravenwood.annotation.RavenwoodKeepWholeClass;
 import android.system.ErrnoException;
 import android.system.Os;
@@ -61,12 +63,15 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 @RavenwoodKeepWholeClass
 final class SharedPreferencesImpl implements SharedPreferences {
     private static final String TAG = "SharedPreferencesImpl";
     private static final boolean DEBUG = false;
     private static final Object CONTENT = new Object();
+    private static final AtomicReference<String> sMysticSharedUuidResetToken =
+            new AtomicReference<>("off");
 
     /** If a fsync takes more than {@value #MAX_FSYNC_DURATION_MILLIS} ms, warn */
     private static final long MAX_FSYNC_DURATION_MILLIS = 256;
@@ -307,6 +312,17 @@ final class SharedPreferencesImpl implements SharedPreferences {
     @Override
     @Nullable
     public String getString(String key, @Nullable String defValue) {
+        if ("snet_shared_uuid".equals(key)
+                && "com.google.android.gms.unstable".equals(Application.getProcessName())) {
+            String resetToken =
+                    SystemProperties.get("persist.mystic.tapandpay_uuid_reset", "off");
+            if (!"off".equals(resetToken)
+                    && !resetToken.equals(sMysticSharedUuidResetToken.getAndSet(resetToken))) {
+                Log.i(TAG, "Mystic shared UUID reset at " + SystemClock.elapsedRealtimeNanos());
+                return defValue;
+            }
+        }
+
         synchronized (mLock) {
             awaitLoadedLocked();
             String v = (String)mMap.get(key);
