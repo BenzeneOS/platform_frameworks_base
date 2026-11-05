@@ -175,6 +175,7 @@ public final class PushCompatBroker {
                 PowerExemptionManager.TEMPORARY_ALLOW_LIST_TYPE_FOREGROUND_SERVICE_ALLOWED,
                 PowerExemptionManager.REASON_PUSH_MESSAGING,
                 "PushCompat delivery");
+        options.setShareIdentityEnabled(true);
         return options.toBundle();
     }
 }
