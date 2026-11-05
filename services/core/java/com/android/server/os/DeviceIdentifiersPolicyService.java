@@ -27,8 +27,11 @@ import android.os.IDeviceIdentifiersPolicyService;
 import android.os.RemoteException;
 import android.os.SystemProperties;
 import android.os.UserHandle;
+import android.telephony.TelephonyManager;
+import android.text.TextUtils;
 import android.util.Slog;
 
+import com.android.internal.gmscompat.GmsInfo;
 import com.android.internal.telephony.TelephonyPermissions;
 import com.android.server.LocalServices;
 import com.android.server.SystemService;
@@ -101,6 +104,70 @@ public final class DeviceIdentifiersPolicyService extends SystemService {
                             callingPackage,
                             Binder.getCallingUid(),
                             UserHandle.getUserId(Binder.getCallingUid()));
+        }
+
+        @Override
+        public @Nullable String getSandboxedGmsSerial() {
+            if (!isSandboxedGmsCaller()) {
+                return null;
+            }
+            return SystemProperties.get("ro.serialno", null);
+        }
+
+        @Override
+        public @Nullable String[] getSandboxedGmsAttestationDeviceIds() {
+            if (!isSandboxedGmsCaller()) {
+                return null;
+            }
+
+            final long token = Binder.clearCallingIdentity();
+            try {
+                TelephonyManager telephony = mContext.getSystemService(TelephonyManager.class);
+                String firstImei = null;
+                String secondImei = null;
+                String meid = null;
+                if (telephony != null) {
+                    try {
+                        firstImei = telephony.getImei(0);
+                    } catch (RuntimeException e) {
+                        Slog.w(
+                                DeviceIdentifiersPolicyService.class.getSimpleName(),
+                                "Unable to read the primary IMEI",
+                                e);
+                    }
+                    try {
+                        secondImei = telephony.getImei(1);
+                    } catch (RuntimeException ignored) {
+                    }
+                    try {
+                        meid = telephony.getMeid(0);
+                    } catch (RuntimeException ignored) {
+                    }
+                }
+                return new String[] {
+                    emptyToNull(SystemProperties.get("ro.serialno", null)),
+                    emptyToNull(firstImei),
+                    emptyToNull(secondImei),
+                    emptyToNull(meid)
+                };
+            } finally {
+                Binder.restoreCallingIdentity(token);
+            }
+        }
+
+        private static @Nullable String emptyToNull(@Nullable String value) {
+            return TextUtils.isEmpty(value) ? null : value;
+        }
+
+        private static boolean isSandboxedGmsCaller() {
+            if (!SystemProperties.getBoolean("ro.mystic.google_platform_signature", false)) {
+                return false;
+            }
+            final int callingUid = Binder.getCallingUid();
+            PackageManagerInternal pmi = LocalServices.getService(PackageManagerInternal.class);
+            return pmi != null
+                    && pmi.isSameApp(
+                            GmsInfo.PACKAGE_GMS_CORE, callingUid, UserHandle.getUserId(callingUid));
         }
     }
 }

@@ -28,6 +28,7 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.FeatureInfo;
 import android.content.pm.IPackageDataObserver;
 import android.content.pm.IPackageDeleteObserver;
 import android.content.pm.IPackageInstaller;
@@ -89,6 +90,26 @@ public class GmcPackageManager extends ApplicationPackageManager {
             "cetYeQvVSqeEmQluWfcunQn9C9Vwi2BJIiVJh4IdWZf5/e2PlSSQ9CJjz2bKI17pzdxOmjQfE0JSF7Xt";
     private static final Signature GOOGLE_PLATFORM_SIGNATURE = new Signature(
             Base64.decode(GOOGLE_PLATFORM_CERTIFICATE, Base64.DEFAULT));
+    private static final String VANADIUM_TRICHROME_LIBRARY = "app.vanadium.trichromelibrary";
+    private static final String GOOGLE_TRICHROME_LIBRARY = "com.google.android.trichromelibrary";
+    private static final String[] STOCK_SHARED_LIBRARIES = {
+            "com.android.hotwordenrollment.common.util",
+            "com.android.omadm.radioconfig",
+            "com.google.android.dialer.support",
+            "com.google.android.hardwareinfo",
+            "com.vzw.apnlib",
+            "org.carconnectivity.android.digitalkey.timesync",
+    };
+    private static final String[] GRAPHENE_FEATURES = {
+            "grapheneos.package_update_preserves_package_enabled_setting",
+            "grapheneos.priv_installer_can_use_getSharedLibraries_MATCH_ANY_USER",
+            "grapheneos.version",
+    };
+    private static final String[] STOCK_FEATURES = {
+            "android.hardware.biometrics.face",
+            "android.hardware.telephony.satellite",
+            "com.google.android.apps.stargate.SUPPORTED",
+    };
 
     public GmcPackageManager(Context context, IPackageManager pm) {
         super(context, pm);
@@ -231,6 +252,13 @@ public class GmcPackageManager extends ApplicationPackageManager {
 
     @Override
     public boolean hasSystemFeature(String name) {
+        if (shouldSpoofStockDroidGuardEnvironment()) {
+            Boolean availability = getStockFeatureAvailability(name);
+            if (availability != null) {
+                return availability;
+            }
+        }
+
         switch (name) {
             // checked before accessing privileged UwbManager
             case "android.hardware.uwb":
@@ -238,6 +266,68 @@ public class GmcPackageManager extends ApplicationPackageManager {
         }
 
         return super.hasSystemFeature(name);
+    }
+
+    @Override
+    public boolean hasSystemFeature(String name, int version) {
+        if (shouldSpoofStockDroidGuardEnvironment()) {
+            Boolean availability = getStockFeatureAvailability(name);
+            if (availability != null) {
+                return availability;
+            }
+        }
+        return super.hasSystemFeature(name, version);
+    }
+
+    @Override
+    public FeatureInfo[] getSystemAvailableFeatures() {
+        FeatureInfo[] features = super.getSystemAvailableFeatures();
+        if (features == null || !shouldSpoofStockDroidGuardEnvironment()) {
+            return features;
+        }
+
+        ArrayList<FeatureInfo> adjustedFeatures = new ArrayList<>(
+                features.length + STOCK_FEATURES.length);
+        FeatureInfo openGlFeature = null;
+        for (FeatureInfo feature : features) {
+            if (feature.name == null) {
+                openGlFeature = feature;
+                continue;
+            }
+
+            boolean include = true;
+            for (String grapheneFeature : GRAPHENE_FEATURES) {
+                if (grapheneFeature.equals(feature.name)) {
+                    include = false;
+                    break;
+                }
+            }
+            if (include) {
+                adjustedFeatures.add(feature);
+            }
+        }
+
+        for (String stockFeature : STOCK_FEATURES) {
+            boolean present = false;
+            for (FeatureInfo feature : adjustedFeatures) {
+                if (stockFeature.equals(feature.name)) {
+                    present = true;
+                    break;
+                }
+            }
+            if (!present) {
+                FeatureInfo feature = new FeatureInfo();
+                feature.name = stockFeature;
+                adjustedFeatures.add(feature);
+            }
+        }
+
+        adjustedFeatures.sort((left, right) -> Integer.compare(
+                left.name.hashCode(), right.name.hashCode()));
+        if (openGlFeature != null) {
+            adjustedFeatures.add(openGlFeature);
+        }
+        return adjustedFeatures.toArray(FeatureInfo[]::new);
     }
 
     // requires privileged OBSERVE_GRANT_REVOKE_PERMISSIONS permission
@@ -283,6 +373,58 @@ public class GmcPackageManager extends ApplicationPackageManager {
     @Override
     public @NonNull List<SharedLibraryInfo> getSharedLibraries(PackageInfoFlags flags) {
         return super.getSharedLibraries(filterFlags(flags));
+    }
+
+    @Override
+    public String[] getSystemSharedLibraryNames() {
+        String[] libraries = super.getSystemSharedLibraryNames();
+        if (libraries == null || !shouldSpoofStockDroidGuardEnvironment()) {
+            return libraries;
+        }
+
+        ArrayList<String> adjustedLibraries = new ArrayList<>(libraries.length
+                + STOCK_SHARED_LIBRARIES.length);
+        boolean changed = false;
+        for (String library : libraries) {
+            if (VANADIUM_TRICHROME_LIBRARY.equals(library)) {
+                library = GOOGLE_TRICHROME_LIBRARY;
+                changed = true;
+            }
+            if (!adjustedLibraries.contains(library)) {
+                adjustedLibraries.add(library);
+            }
+        }
+        for (String library : STOCK_SHARED_LIBRARIES) {
+            if (!adjustedLibraries.contains(library)) {
+                adjustedLibraries.add(library);
+                changed = true;
+            }
+        }
+        if (!changed) {
+            return libraries;
+        }
+        adjustedLibraries.sort((left, right) -> Integer.compare(
+                left.hashCode(), right.hashCode()));
+        return adjustedLibraries.toArray(String[]::new);
+    }
+
+    private static boolean shouldSpoofStockDroidGuardEnvironment() {
+        return GmsCompat.isDroidGuardCall()
+                && SystemProperties.getBoolean("ro.mystic.google_platform_signature", false);
+    }
+
+    private static @Nullable Boolean getStockFeatureAvailability(String name) {
+        for (String feature : GRAPHENE_FEATURES) {
+            if (feature.equals(name)) {
+                return false;
+            }
+        }
+        for (String feature : STOCK_FEATURES) {
+            if (feature.equals(name)) {
+                return true;
+            }
+        }
+        return null;
     }
 
     private static final ArraySet<String> HIDDEN_PACKAGES = new ArraySet<>(new String[] {

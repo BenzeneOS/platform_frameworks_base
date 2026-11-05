@@ -105,6 +105,7 @@ import android.util.AttributeSet;
 import android.util.Log;
 import android.util.proto.ProtoOutputStream;
 
+import com.android.internal.gmscompat.GmsHooks;
 import com.android.internal.util.FrameworkStatsLog;
 import com.android.internal.util.XmlUtils;
 
@@ -10871,6 +10872,9 @@ public class Intent implements Parcelable, Cloneable {
             mExtras = new Bundle();
         }
         mExtras.putInt(name, value);
+        if (GmsCompat.isGmsCore()) {
+            GmsHooks.captureBenderIntentExtra(name, value);
+        }
         return this;
     }
 
@@ -10963,6 +10967,9 @@ public class Intent implements Parcelable, Cloneable {
             mExtras = new Bundle();
         }
         mExtras.putString(name, value);
+        if (GmsCompat.isGmsCore()) {
+            GmsHooks.captureBenderIntentExtra(name, value);
+        }
         return this;
     }
 
@@ -11196,6 +11203,9 @@ public class Intent implements Parcelable, Cloneable {
             mExtras = new Bundle();
         }
         mExtras.putByteArray(name, value);
+        if (GmsCompat.isGmsCore()) {
+            GmsHooks.captureBenderIntentByteArrayExtra(name, value);
+        }
         return this;
     }
 
@@ -11403,6 +11413,9 @@ public class Intent implements Parcelable, Cloneable {
             mExtras = new Bundle();
         }
         mExtras.putBundle(name, value);
+        if (GmsCompat.isGmsCore()) {
+            GmsHooks.captureBenderIntentExtra(name, value);
+        }
         return this;
     }
 

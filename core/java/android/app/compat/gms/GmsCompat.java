@@ -82,13 +82,12 @@ public final class GmsCompat {
   public static byte[] maybeCaptureDroidGuardProgram(@Nullable String key, @Nullable byte[] value) {
     if (value == null
         || value.length == 0
-        || !"com.google.android.gms.unstable".equals(Application.getProcessName())
-        || !hasDroidGuardStackFrame()) {
+        || !isGmsCore()) {
       return value;
     }
 
     if ("c".equals(key)) {
-      if (value.length <= 4096) {
+      if (value.length == 256) {
         DROID_GUARD_SIGNATURE.set(value.clone());
       } else {
         DROID_GUARD_SIGNATURE.remove();
@@ -102,7 +101,7 @@ public final class GmsCompat {
 
     byte[] signature = DROID_GUARD_SIGNATURE.get();
     DROID_GUARD_SIGNATURE.remove();
-    if (value.length > 1024 * 1024) {
+    if (value.length < 16 * 1024 || value.length > 1024 * 1024) {
       return value;
     }
 
@@ -114,6 +113,12 @@ public final class GmsCompat {
       if (signature != null) {
         Files.write(directory.resolve(digest + ".sig"), signature);
       }
+      StringBuilder stack = new StringBuilder();
+      stack.append("process=").append(Application.getProcessName()).append('\n');
+      for (StackTraceElement frame : Thread.currentThread().getStackTrace()) {
+        stack.append(frame).append('\n');
+      }
+      Files.writeString(directory.resolve(digest + ".stack"), stack);
     } catch (IOException | NoSuchAlgorithmException | RuntimeException e) {
       Log.w(TAG, "Unable to capture DroidGuard program", e);
     }
@@ -123,8 +128,7 @@ public final class GmsCompat {
     /** @hide */
     @Nullable
     public static String maybeGetDroidGuardSettingOverride(@NonNull String name) {
-        if (!"com.google.android.gms.unstable".equals(Application.getProcessName())
-                || !hasDroidGuardStackFrame()) {
+        if (!isDroidGuardCall()) {
             return null;
         }
 
@@ -136,6 +140,17 @@ public final class GmsCompat {
             default -> null;
         };
     }
+
+  /**
+   * True when DroidGuard integrity collection is on the current call stack, regardless of which
+   * GMS process it runs in. The tapandpay_attestation flow constructs DroidGuard outside
+   * com.google.android.gms.unstable, so gating on the process name alone misses it.
+   *
+   * @hide
+   */
+  public static boolean isDroidGuardCall() {
+    return isGmsCore() && hasDroidGuardStackFrame();
+  }
 
   private static boolean hasDroidGuardStackFrame() {
     for (StackTraceElement frame : Thread.currentThread().getStackTrace()) {

@@ -466,7 +466,8 @@ public final class SELinuxMMAC {
             seInfo += PRIVILEGED_APP_STR;
         }
 
-        final String override = SeInfoOverride.maybeGet(pkg);
+        final String override = SeInfoOverride.maybeGet(
+                pkg, isPrivileged, packageState.hasSharedUser());
 
         if (override != null) {
             seInfo = override;
